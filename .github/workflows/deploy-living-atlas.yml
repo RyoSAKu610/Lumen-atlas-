@@ -5,6 +5,10 @@ on:
     paths:
       - "app/**"
       - ".github/workflows/deploy-living-atlas.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/deploy-living-atlas.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,22 +18,29 @@ concurrency:
   group: living-atlas-pages
   cancel-in-progress: true
 jobs:
-  build:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Validate standalone app
+      - uses: actions/checkout@v4
+      - name: Validate app entry and runtime contracts
         run: |
           test -s app/index.html
           grep -q 'three.module.js' app/index.html
           grep -q 'requestAnimationFrame(frame)' app/index.html
           grep -q 'localStorage' app/index.html
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+          grep -q 'pointerdown' app/index.html
+          grep -q 'data-h=' app/index.html
+          echo "Living Atlas app entry and interaction contracts are present."
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: validate
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: app
       - name: Deploy to GitHub Pages
