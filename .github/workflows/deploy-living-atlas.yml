@@ -1,0 +1,48 @@
+name: Deploy Living Atlas
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/deploy-living-atlas.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/deploy-living-atlas.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: living-atlas-pages
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate app entry and runtime contracts
+        run: |
+          test -s app/index.html
+          grep -q 'three.module.js' app/index.html
+          grep -q 'requestAnimationFrame(frame)' app/index.html
+          grep -q 'localStorage' app/index.html
+          grep -q 'pointerdown' app/index.html
+          grep -q 'data-h=' app/index.html
+          echo "Living Atlas app entry and interaction contracts are present."
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: validate
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
