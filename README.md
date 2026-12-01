@@ -6,7 +6,11 @@ A persistent wildlife ecosystem where original creatures live, interact, learn, 
 
 **Repository:** https://github.com/RyoSAKu610/Lumen-atlas-
 
-## Try the playable browser app\n\nA new interactive Three.js field-observation app is available at [`app/index.html`](app/index.html). Open it through a static HTTP server (for example `python3 -m http.server 8000` from the repository root, then visit `http://localhost:8000/app/`). It includes a live 3D habitat, four procedurally rigged creature families, individual needs and behavior, habitat switching, time/weather/season controls, search, selection, observation events, and local save/restore. It is a browser prototype, not the production UE5 build; it requires internet access to load Three.js from jsDelivr.\n\n## Start here
+## Try the playable browser app
+
+A new interactive Three.js field-observation app is available at [`app/index.html`](app/index.html). Open it through a static HTTP server (for example `python3 -m http.server 8000` from the repository root, then visit `http://localhost:8000/app/`). It includes a live 3D habitat, four procedurally rigged creature families, individual needs and behavior, habitat switching, time/weather/season controls, search, selection, observation events, and local save/restore. It is a browser prototype, not the production UE5 build; it requires internet access to load Three.js from jsDelivr.
+
+## Start here
 - [共同開発スタートガイド（日本語）](docs/START_HERE_JP.md) — 各AIの担当、ブランチ、テスト、PRの進め方。
 - [Project status](docs/PROJECT_STATUS.md) — what exists, what is only a prototype, and what remains incomplete.
 - [Art direction & world bible](docs/ART_DIRECTION.md) — visual language, original creature rules, and Japan × fantasy direction.
