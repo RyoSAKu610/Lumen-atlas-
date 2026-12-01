@@ -30,7 +30,15 @@ jobs:
           grep -q 'localStorage' app/index.html
           grep -q 'pointerdown' app/index.html
           grep -q 'data-h=' app/index.html
-          echo "Living Atlas app entry and interaction contracts are present."
+          node <<'NODE'
+          const fs = require("node:fs");
+          const html = fs.readFileSync("app/index.html", "utf8");
+          const source = html.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
+          if (!source) throw new Error("Missing module script");
+          const parseable = source.replace(/^\s*import\s+\*\s+as\s+THREE\s+from\s+["']three["'];/, "");
+          new Function(parseable);
+          NODE
+          echo "Living Atlas app entry, runtime contracts, and module syntax are valid."
   deploy:
     if: github.event_name != 'pull_request'
     needs: validate
