@@ -62,6 +62,12 @@ DEFAULT_CONTRACTS = {
         "conflict", ("observe", "assess", "signal", "await_response", "approach", "contact", "resolve", "cooldown", "separate"),
         (1, 1, 1, 1, 1, 1, 1, 1, 1), reciprocal=False,
     ),
+    "courtship": InteractionContract(
+        "courtship",
+        ("observe", "signal", "await_response", "approach", "align", "contact", "resolve", "cooldown", "separate"),
+        (1, 1, 1, 1, 1, 2, 1, 1, 1),
+        min_familiarity=0.45,
+    ),
 }
 
 
@@ -121,6 +127,16 @@ class InteractionCoordinator:
             if interaction_type == "play" and (a.energy < 30 or b.energy < 30 or a.fear >= 35 or b.fear >= 35):
                 self._decline(world, interaction_type, initiator_id, partner_id, "play conditions not safe for both participants")
                 return None
+            if interaction_type == "courtship":
+                if a.species_id != b.species_id or a.sex == b.sex or a.life_stage != "adult" or b.life_stage != "adult":
+                    self._decline(world, interaction_type, initiator_id, partner_id, "courtship requires opposite-sex adults of one species")
+                    return None
+                if world.season not in world.species[a.species_id].breeding_seasons:
+                    self._decline(world, interaction_type, initiator_id, partner_id, "outside breeding season")
+                    return None
+                if a.energy < 40 or b.energy < 40 or a.hunger > 70 or b.hunger > 70:
+                    self._decline(world, interaction_type, initiator_id, partner_id, "courtship needs unmet")
+                    return None
 
         self.sequence += 1
         interaction_id = f"ix-{world.tick:06d}-{self.sequence:04d}"
@@ -145,16 +161,21 @@ class InteractionCoordinator:
                 creature.current_action = "recover"
         if outcome == "completed":
             a, b = world.individuals[a_id], world.individuals[b_id]
-            if instance.interaction_type in ("greeting", "play", "grooming"):
-                bond = {"greeting": 0.06, "play": 0.10, "grooming": 0.08}[instance.interaction_type]
+            if instance.interaction_type in ("greeting", "play", "grooming", "courtship"):
+                bond = {"greeting": 0.06, "play": 0.10, "grooming": 0.08, "courtship": 0.14}[instance.interaction_type]
                 a.relationships[b_id] = min(1.0, a.relationships.get(b_id, 0.0) + bond)
                 b.relationships[a_id] = min(1.0, b.relationships.get(a_id, 0.0) + bond)
-                relief = 4 if instance.interaction_type in ("greeting", "grooming") else 1
+                relief = 4 if instance.interaction_type in ("greeting", "grooming", "courtship") else 1
                 a.stress = max(0.0, a.stress-relief)
                 b.stress = max(0.0, b.stress-relief)
                 if instance.interaction_type == "play":
                     a.energy = max(0.0, a.energy-6)
                     b.energy = max(0.0, b.energy-6)
+                if instance.interaction_type == "courtship":
+                    a.reproductive_drive = min(100.0, a.reproductive_drive + 20)
+                    b.reproductive_drive = min(100.0, b.reproductive_drive + 20)
+                    self._remember(a, f"courtship:{b_id}")
+                    self._remember(b, f"courtship:{a_id}")
             elif instance.interaction_type == "warning":
                 initiator, partner = world.individuals[instance.initiator_id], world.individuals[instance.partner_id]
                 partner.fear = min(100.0, partner.fear+8)

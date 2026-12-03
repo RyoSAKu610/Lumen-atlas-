@@ -4,7 +4,7 @@
 - [x] Identify the existing GitHub repository and establish it as the project home.
 - [x] Commit initial vision, status, architecture, AI workstreams and roadmap.
 - [ ] Add the browser prototype's GIF assets and verify a clean-clone launch.
-- [ ] Add issue templates, labels and branch protection.\n- [x] Add Python reference ecology model, paired interaction coordinator, 21 tests and GitHub Actions CI.
+- [ ] Add issue templates, labels and branch protection.\n- [x] Add Python reference ecology model, paired interaction coordinator, living-ecology continuation (forage / sleep / courtship / territory cooldown / seasons), scenario tests and GitHub Actions CI.
 - [ ] Decide UE5 version, source-control strategy for large binary assets, and target hardware baseline.
 
 ## Phase 1 — First real UE5 vertical slice
@@ -26,7 +26,8 @@ Scope: one compact valley, 3 species, 20–30 individuals.
 - [ ] Observation log and interaction replay.
 
 ## Phase 3 — Life cycles and ecological consequences
-- [ ] Breeding, nests / eggs or live birth per species profile.
+- [x] Reference-model courtship / birth / offspring recognition with forage-gated population pressure (Python oracle only).
+- [ ] Breeding, nests / eggs or live birth per species profile in production runtime.
 - [ ] Parental care, growth stages, aging and death.
 - [ ] Vegetation, water, geothermal resources and carrying capacity.
 - [ ] Seasonal migration, predator-prey balance and population feedback.
