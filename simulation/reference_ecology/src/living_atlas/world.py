@@ -107,6 +107,7 @@ class World:
     tick: int = 0
     time_minutes: int = 480
     day_index: int = 0
+    calendar_origin_season: str = ""
     events: list[Event] = field(default_factory=list)
     territory_cooldowns: dict[str, int] = field(default_factory=dict)
     _rng: random.Random = field(init=False, repr=False)
@@ -116,6 +117,10 @@ class World:
         self._rng = random.Random(self.seed)
         if self.season not in SEASON_ORDER:
             raise ValueError(f"unsupported season: {self.season}")
+        if not self.calendar_origin_season:
+            self.calendar_origin_season = self.season
+        if self.calendar_origin_season not in SEASON_ORDER:
+            raise ValueError(f"unsupported calendar_origin_season: {self.calendar_origin_season}")
 
     def emit(self, kind: str, ids: list[str], detail: str) -> None:
         self.events.append(Event(self.tick, self.time_minutes, kind, ids, detail))
@@ -208,35 +213,42 @@ class World:
             and child.life_stage in ("newborn", "juvenile")
         )
 
+    def _season_for_day(self, day_index: int) -> str:
+        origin_index = SEASON_ORDER.index(self.calendar_origin_season)
+        return SEASON_ORDER[(origin_index + day_index // DAYS_PER_SEASON) % len(SEASON_ORDER)]
+
+    def _on_new_day(self) -> None:
+        self.day_index += 1
+        for creature in self.individuals.values():
+            if not creature.alive:
+                continue
+            creature.age_days += 1
+            if creature.life_stage == "newborn" and creature.age_days >= 20:
+                creature.life_stage = "juvenile"
+                self.emit(
+                    "life_stage_changed",
+                    [creature.individual_id],
+                    "Newborn matured into a juvenile.",
+                )
+            elif creature.life_stage == "juvenile" and creature.age_days >= 180:
+                creature.life_stage = "adult"
+                creature.guardian_id = None
+                self.emit(
+                    "life_stage_changed",
+                    [creature.individual_id],
+                    "Juvenile matured into an adult and left guardian care.",
+                )
+        new_season = self._season_for_day(self.day_index)
+        if new_season != self.season:
+            self.season = new_season
+            self.emit("season_changed", [], f"Season advanced to {self.season} on day {self.day_index}.")
+
     def _advance_calendar(self, minutes: int) -> None:
-        previous = self.time_minutes
-        self.time_minutes = (self.time_minutes + minutes) % MINUTES_PER_DAY
-        if self.time_minutes < previous:
-            self.day_index += 1
-            for creature in self.individuals.values():
-                if not creature.alive:
-                    continue
-                creature.age_days += 1
-                if creature.life_stage == "newborn" and creature.age_days >= 20:
-                    creature.life_stage = "juvenile"
-                    self.emit(
-                        "life_stage_changed",
-                        [creature.individual_id],
-                        "Newborn matured into a juvenile.",
-                    )
-                elif creature.life_stage == "juvenile" and creature.age_days >= 180:
-                    creature.life_stage = "adult"
-                    creature.guardian_id = None
-                    self.emit(
-                        "life_stage_changed",
-                        [creature.individual_id],
-                        "Juvenile matured into an adult and left guardian care.",
-                    )
-            season_index = (self.day_index // DAYS_PER_SEASON) % len(SEASON_ORDER)
-            new_season = SEASON_ORDER[season_index]
-            if new_season != self.season:
-                self.season = new_season
-                self.emit("season_changed", [], f"Season advanced to {self.season} on day {self.day_index}.")
+        total = self.time_minutes + minutes
+        days_crossed = total // MINUTES_PER_DAY
+        self.time_minutes = total % MINUTES_PER_DAY
+        for _ in range(days_crossed):
+            self._on_new_day()
         # Softly pull ambient temperature toward seasonal baseline.
         target = 12.0 + self._season_temp_bias()
         self.ambient_temp_c += (target - self.ambient_temp_c) * 0.02
@@ -784,6 +796,7 @@ class World:
             "tick": self.tick,
             "time_minutes": self.time_minutes,
             "day_index": self.day_index,
+            "calendar_origin_season": self.calendar_origin_season,
             "territory_cooldowns": dict(self.territory_cooldowns),
             "species": {k: asdict(v) for k, v in self.species.items()},
             "individuals": {k: asdict(v) for k, v in self.individuals.items()},
@@ -819,6 +832,7 @@ class World:
             raw["tick"],
             raw["time_minutes"],
             raw.get("day_index", 0),
+            raw.get("calendar_origin_season", raw["season"]),
             [Event(**e) for e in raw.get("events", [])],
             dict(raw.get("territory_cooldowns", {})),
         )

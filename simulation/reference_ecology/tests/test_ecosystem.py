@@ -340,13 +340,47 @@ class LivingAtlasSimulationTests(unittest.TestCase):
         self.assertLess(spring_hunger, winter_hunger)
 
         calendar = create_demo_world(3)
-        calendar.season = "winter"
-        # Winter occupies days 270-359 in the 360-day reference calendar.
-        calendar.day_index = DAYS_PER_SEASON * 4 - 1
+        self.assertEqual(calendar.season, "winter")
+        self.assertEqual(calendar.calendar_origin_season, "winter")
+        # Last day of the origin winter block; next rollover must enter spring.
+        calendar.day_index = DAYS_PER_SEASON - 1
         calendar.time_minutes = MINUTES_PER_DAY - 5
         calendar.advance_offline(10)
         self.assertEqual(calendar.season, "spring")
         self.assertTrue(any(e.kind == "season_changed" for e in calendar.events))
+
+    def test_season_progression_is_anchored_to_starting_season(self):
+        world = create_demo_world(11)
+        self.assertEqual(world.season, "winter")
+        self.assertEqual(world.day_index, 0)
+        self.assertEqual(world.calendar_origin_season, "winter")
+        world.time_minutes = 0
+        # 90 full days from a winter-origin day_index=0 must reach spring, not skip to summer.
+        world.advance_offline(DAYS_PER_SEASON * MINUTES_PER_DAY, step_minutes=MINUTES_PER_DAY)
+        self.assertEqual(world.day_index, DAYS_PER_SEASON)
+        self.assertEqual(world.season, "spring")
+        self.assertTrue(any(e.kind == "season_changed" and "spring" in e.detail for e in world.events))
+
+    def test_large_step_counts_every_crossed_day(self):
+        world = create_demo_world(13)
+        fox = world.individuals["fox-001"]
+        before_age = fox.age_days
+        world.time_minutes = 0
+        world.step(MINUTES_PER_DAY)
+        self.assertEqual(world.day_index, 1)
+        self.assertEqual(world.time_minutes, 0)
+        self.assertEqual(fox.age_days, before_age + 1)
+
+        world.step(MINUTES_PER_DAY * 2 + 30)
+        self.assertEqual(world.day_index, 3)
+        self.assertEqual(world.time_minutes, 30)
+        self.assertEqual(fox.age_days, before_age + 3)
+
+        catchup = create_demo_world(14)
+        catchup.time_minutes = 100
+        before = catchup.day_index
+        catchup.advance_offline(MINUTES_PER_DAY * 3, step_minutes=MINUTES_PER_DAY * 3)
+        self.assertEqual(catchup.day_index, before + 3)
 
     def test_courtship_interaction_contract_raises_reproductive_drive(self):
         world = create_demo_world()
