@@ -1,7 +1,7 @@
 param(
     [int]$Minutes = 180,
     [int]$Seed = 17,
-    [ValidateSet("greeting", "play", "grooming", "warning", "conflict")]
+    [ValidateSet("greeting", "play", "grooming", "warning", "conflict", "courtship")]
     [string]$Interaction = "greeting"
 )
 $Root = Split-Path -Parent $PSScriptRoot

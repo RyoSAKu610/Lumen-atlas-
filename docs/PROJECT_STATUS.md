@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-11-24
+Last updated: 2026-12-03
 
 ## What exists now
 
@@ -14,14 +14,16 @@ Last updated: 2026-11-24
 Location: `simulation/reference_ecology/`
 
 - Five data-driven species and nine seeded demo individuals.
-- Individual needs, parent / offspring kin recognition and juvenile guardian following.
+- Individual needs (including fatigue and reproductive drive), parent / offspring kin recognition and juvenile guardian following.
 - Familiar greeting versus unfamiliar assessment, with pair-event de-duplication.
 - Predator threat detection, prey flee, predator stalking and success / injury / failure outcomes.
-- Resource-driven territorial warning displays and dominance conflict / retreat.
-- Food and freshwater consumption, plus geothermal spring affinity, capacity and waiting behavior.
-- Paired interaction coordinator for greeting, play, grooming, warning and conflict. It models observe / signal / response / approach / contact / resolve / cooldown / separate phases, participant locks, refusal, interruption, recovery, consequences and active-state serialization.
+- Resource-driven territorial warning displays and dominance conflict / retreat, with cause text and pair cooldowns.
+- Data-driven foraging / freshwater use, sleep / rest shaped by fatigue and day-night preference, plus geothermal spring affinity, capacity and waiting behavior.
+- Season-aware forage yield, rest recovery, breeding pressure and calendar season changes.
+- Test-scoped courtship and birth with offspring recognition / guardian assignment; birth deferred when forage is critically scarce.
+- Paired interaction coordinator for greeting, play, grooming, warning, conflict and courtship. It models observe / signal / response / approach / contact / resolve / cooldown / separate phases, participant locks, refusal, interruption, recovery, consequences and active-state serialization.
 - One-command scripts for macOS/Linux and Windows PowerShell.
-- **21 automated scenario tests passed** locally and in GitHub Actions on Python 3.11. The CI job also completed a seeded 180-minute smoke simulation with all nine demo individuals alive.
+- **28 automated scenario tests** cover the living-ecology continuation on the reference model. This remains a Python behavior oracle, not a production UE5 runtime.
 
 Run it with:
 - macOS / Linux: `cd simulation/reference_ecology && bash scripts/run_reference_demo.sh`
@@ -36,7 +38,7 @@ Run it with:
 - No production Unreal Engine 5 project or C++ runtime has been committed.
 - Python movement is 2D point navigation, not UE5 locomotion, collision, Navigation Mesh, IK or skeletal animation.
 - The InteractionCoordinator is a state / event reference. It does not play actual Animation Blueprint clips, synchronize root motion, validate contact sockets, or prove that two creatures physically interact in-engine.
-- Full mating, birth / hatching, development, aging, migration, vegetation regrowth, carrying capacity and long-duration ecological stability are not implemented / validated yet.
+- Full gestation / egg incubation timelines, nest sites, aging mortality, migration, vegetation carrying-capacity balance and long-duration ecological stability are not implemented / validated yet. Immediate courtship→birth in the Python reference is a testable life-cycle stub, not a production life-cycle system.
 - The reference model is a simplified test harness, not a scientifically validated ecology.
 - No performance testing for hundreds of full 3D skeletal agents has been completed.
 

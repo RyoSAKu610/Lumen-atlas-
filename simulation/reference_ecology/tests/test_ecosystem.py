@@ -1,7 +1,7 @@
 import unittest
 
 from living_atlas import create_demo_world, World
-from living_atlas.world import Individual
+from living_atlas.world import DAYS_PER_SEASON, Individual, MINUTES_PER_DAY
 from living_atlas.interactions import InteractionCoordinator
 
 
@@ -217,6 +217,185 @@ class LivingAtlasSimulationTests(unittest.TestCase):
             world.step(0)
         with self.assertRaises(ValueError):
             world.advance_offline(-1)
+
+    def test_foraging_is_data_driven_and_depletes_preferred_resource(self):
+        world = create_demo_world()
+        world.ambient_temp_c = 20
+        fox = world.individuals["fox-001"]
+        fox.x, fox.y = 4, 1
+        fox.hunger, fox.thirst, fox.fatigue = 80, 0, 0
+        world.individuals["fox-002"].x = world.individuals["fox-002"].y = 40
+        world.individuals["fox-kit-01"].x = world.individuals["fox-kit-01"].y = 40
+        world.individuals["emberwing-001"].x = world.individuals["emberwing-001"].y = 50
+        world.resources["spring-01"].x = world.resources["spring-01"].y = 90
+        before = world.resources["orchard-01"].amount
+        world.step()
+        self.assertEqual(fox.current_action, "forage")
+        self.assertLess(world.resources["orchard-01"].amount, before)
+        self.assertLess(fox.hunger, 80)
+        detail = next(e.detail for e in world.events if e.kind == "foraged" and fox.individual_id in e.participants)
+        self.assertIn("fruit", detail)
+        self.assertIn("efficiency=", detail)
+
+    def test_sleep_follows_fatigue_and_time_of_day(self):
+        world = create_demo_world()
+        deer = world.individuals["deer-001"]
+        for creature in world.individuals.values():
+            creature.x, creature.y = 80 + hash(creature.individual_id) % 20, 80
+            creature.hunger = creature.thirst = 0
+        deer.x, deer.y = 0, 0
+        deer.fatigue, deer.energy = 20, 60
+        world.time_minutes = 60  # night for diurnal species
+        world.step()
+        self.assertEqual(deer.current_action, "sleep")
+        self.assertTrue(any(e.kind == "slept" and "time_of_day" in e.detail for e in world.events))
+
+        world.events.clear()
+        deer.fatigue, deer.energy = 80, 40
+        world.time_minutes = 600  # daytime
+        world.step()
+        self.assertIn(deer.current_action, ("rest", "sleep"))
+        self.assertTrue(any(e.kind in ("rested", "slept") and "fatigue" in e.detail for e in world.events))
+
+    def test_courtship_birth_creates_recognized_offspring(self):
+        world = create_demo_world()
+        world.season = "spring"
+        mother, father = world.individuals["fox-001"], world.individuals["fox-002"]
+        for creature in world.individuals.values():
+            if creature.individual_id not in {mother.individual_id, father.individual_id}:
+                creature.x = creature.y = 90
+        mother.x, mother.y, father.x, father.y = 1, 1, 1.2, 1
+        for adult in (mother, father):
+            adult.hunger = adult.thirst = adult.stress = adult.fatigue = 10
+            adult.energy = 90
+            adult.reproductive_drive = 80
+            adult.last_birth_tick = -10_000
+        before_count = len(world.individuals)
+        world.step()
+        self.assertTrue(any(e.kind == "courtship" for e in world.events))
+        self.assertTrue(any(e.kind == "birth" for e in world.events))
+        self.assertGreater(len(world.individuals), before_count)
+        newborns = [c for c in world.individuals.values() if c.life_stage == "newborn"]
+        self.assertEqual(len(newborns), 1)
+        child = newborns[0]
+        self.assertEqual(set(child.parent_ids), {mother.individual_id, father.individual_id})
+        self.assertEqual(child.guardian_id, mother.individual_id)
+        self.assertGreaterEqual(mother.relationships[child.individual_id], 0.9)
+        self.assertGreaterEqual(child.relationships[mother.individual_id], 0.9)
+
+    def test_courtship_deferred_when_forage_is_critically_low(self):
+        world = create_demo_world()
+        world.season = "spring"
+        mother, father = world.individuals["fox-001"], world.individuals["fox-002"]
+        for creature in world.individuals.values():
+            if creature.individual_id not in {mother.individual_id, father.individual_id}:
+                creature.x = creature.y = 90
+        mother.x, mother.y, father.x, father.y = 1, 1, 1.2, 1
+        for adult in (mother, father):
+            adult.hunger = adult.thirst = adult.stress = adult.fatigue = 10
+            adult.energy = 90
+            adult.reproductive_drive = 80
+            adult.last_birth_tick = -10_000
+        for patch in world.resources.values():
+            if patch.kind in world.species[mother.species_id].diet:
+                patch.amount = patch.capacity * 0.05
+        before_count = len(world.individuals)
+        world.step()
+        self.assertTrue(any(e.kind == "courtship" for e in world.events))
+        self.assertTrue(any(e.kind == "courtship_deferred_birth" for e in world.events))
+        self.assertEqual(len(world.individuals), before_count)
+
+    def test_territorial_conflict_records_cause_and_respects_cooldown(self):
+        world = create_demo_world(5)
+        first = world.individuals["rockwing-001"]
+        second = Individual("rockwing-002", "iwabane", 1600, "F", 6.5, 8, hunger=90, energy=20, health=55)
+        first.x, first.y, first.hunger, first.energy, first.health = 6, 8, 85, 100, 100
+        world.individuals[second.individual_id] = second
+        orchard = world.resources["orchard-01"]
+        orchard.x, orchard.y, orchard.amount = 6, 8, 5
+        world.step()
+        conflict_events = [e for e in world.events if e.kind in ("territorial_display", "dominance_conflict")]
+        self.assertEqual(len(conflict_events), 1)
+        self.assertIn("cause=", conflict_events[0].detail)
+        self.assertIn("cooldown_ticks=", conflict_events[0].detail)
+        pair_key = world._pair_key(first.individual_id, second.individual_id)
+        self.assertIn(pair_key, world.territory_cooldowns)
+        world.events.clear()
+        world.step()
+        self.assertFalse(any(e.kind in ("territorial_display", "dominance_conflict") for e in world.events))
+
+    def test_season_changes_forage_yield_and_can_advance(self):
+        winter = create_demo_world(9)
+        spring = create_demo_world(9)
+        spring.season = "spring"
+        for world in (winter, spring):
+            deer = world.individuals["deer-001"]
+            deer.x, deer.y = 12, 5
+            deer.hunger, deer.thirst, deer.fatigue = 95, 0, 0
+            world.individuals["deer-002"].x = world.individuals["deer-002"].y = 40
+            world.individuals["emberwing-001"].x = world.individuals["emberwing-001"].y = 50
+            world.step()
+        winter_hunger = winter.individuals["deer-001"].hunger
+        spring_hunger = spring.individuals["deer-001"].hunger
+        self.assertLess(spring_hunger, winter_hunger)
+
+        calendar = create_demo_world(3)
+        self.assertEqual(calendar.season, "winter")
+        self.assertEqual(calendar.calendar_origin_season, "winter")
+        # Last day of the origin winter block; next rollover must enter spring.
+        calendar.day_index = DAYS_PER_SEASON - 1
+        calendar.time_minutes = MINUTES_PER_DAY - 5
+        calendar.advance_offline(10)
+        self.assertEqual(calendar.season, "spring")
+        self.assertTrue(any(e.kind == "season_changed" for e in calendar.events))
+
+    def test_season_progression_is_anchored_to_starting_season(self):
+        world = create_demo_world(11)
+        self.assertEqual(world.season, "winter")
+        self.assertEqual(world.day_index, 0)
+        self.assertEqual(world.calendar_origin_season, "winter")
+        world.time_minutes = 0
+        # 90 full days from a winter-origin day_index=0 must reach spring, not skip to summer.
+        world.advance_offline(DAYS_PER_SEASON * MINUTES_PER_DAY, step_minutes=MINUTES_PER_DAY)
+        self.assertEqual(world.day_index, DAYS_PER_SEASON)
+        self.assertEqual(world.season, "spring")
+        self.assertTrue(any(e.kind == "season_changed" and "spring" in e.detail for e in world.events))
+
+    def test_large_step_counts_every_crossed_day(self):
+        world = create_demo_world(13)
+        fox = world.individuals["fox-001"]
+        before_age = fox.age_days
+        world.time_minutes = 0
+        world.step(MINUTES_PER_DAY)
+        self.assertEqual(world.day_index, 1)
+        self.assertEqual(world.time_minutes, 0)
+        self.assertEqual(fox.age_days, before_age + 1)
+
+        world.step(MINUTES_PER_DAY * 2 + 30)
+        self.assertEqual(world.day_index, 3)
+        self.assertEqual(world.time_minutes, 30)
+        self.assertEqual(fox.age_days, before_age + 3)
+
+        catchup = create_demo_world(14)
+        catchup.time_minutes = 100
+        before = catchup.day_index
+        catchup.advance_offline(MINUTES_PER_DAY * 3, step_minutes=MINUTES_PER_DAY * 3)
+        self.assertEqual(catchup.day_index, before + 3)
+
+    def test_courtship_interaction_contract_raises_reproductive_drive(self):
+        world = create_demo_world()
+        world.season = "spring"
+        coordinator = InteractionCoordinator()
+        a, b = world.individuals["fox-001"], world.individuals["fox-002"]
+        a.hunger = b.hunger = 10
+        a.energy = b.energy = 80
+        before = a.reproductive_drive
+        interaction_id = coordinator.start(world, "courtship", a.individual_id, b.individual_id)
+        self.assertIsNotNone(interaction_id)
+        coordinator.advance(world, 10)
+        self.assertEqual(coordinator.active[interaction_id].outcome, "completed")
+        self.assertGreater(a.reproductive_drive, before)
+        self.assertTrue(any(note.startswith("courtship:") for note in a.memories))
 
 
 if __name__ == "__main__":

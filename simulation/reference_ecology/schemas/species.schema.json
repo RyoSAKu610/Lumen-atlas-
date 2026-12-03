@@ -3,20 +3,40 @@
   "$id": "https://lumen-atlas.invalid/schemas/species.schema.json",
   "title": "LIVING ATLAS Species Profile",
   "type": "object",
-  "required": ["species_id","name","trophic_role","diet","preferred_temp_c","cold_tolerance_c","hot_tolerance_c","sociality","territoriality","speed","aggression","warm_spring_affinity"],
+  "required": [
+    "species_id", "name", "trophic_role", "diet", "preferred_temp_c",
+    "cold_tolerance_c", "hot_tolerance_c", "sociality", "territoriality",
+    "speed", "aggression", "warm_spring_affinity"
+  ],
   "properties": {
-    "species_id": {"type":"string","pattern":"^[a-z0-9][a-z0-9_-]{1,63}$"},
-    "name": {"type":"string","minLength":1},
-    "trophic_role": {"enum":["producer","herbivore","omnivore","predator","scavenger","symbiont"]},
-    "diet": {"type":"array","items":{"type":"string"},"uniqueItems":true},
-    "preferred_temp_c": {"type":"number","minimum":-80,"maximum":80},
-    "cold_tolerance_c": {"type":"number","minimum":-100,"maximum":80},
-    "hot_tolerance_c": {"type":"number","minimum":-80,"maximum":100},
-    "sociality": {"type":"number","minimum":0,"maximum":1},
-    "territoriality": {"type":"number","minimum":0,"maximum":1},
-    "speed": {"type":"number","exclusiveMinimum":0},
-    "aggression": {"type":"number","minimum":0,"maximum":1},
-    "warm_spring_affinity": {"type":"number","minimum":0,"maximum":1}
+    "species_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$"},
+    "name": {"type": "string", "minLength": 1},
+    "trophic_role": {"enum": ["producer", "herbivore", "omnivore", "predator", "scavenger", "symbiont"]},
+    "diet": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "preferred_temp_c": {"type": "number", "minimum": -80, "maximum": 80},
+    "cold_tolerance_c": {"type": "number", "minimum": -100, "maximum": 80},
+    "hot_tolerance_c": {"type": "number", "minimum": -80, "maximum": 100},
+    "sociality": {"type": "number", "minimum": 0, "maximum": 1},
+    "territoriality": {"type": "number", "minimum": 0, "maximum": 1},
+    "speed": {"type": "number", "exclusiveMinimum": 0},
+    "aggression": {"type": "number", "minimum": 0, "maximum": 1},
+    "warm_spring_affinity": {"type": "number", "minimum": 0, "maximum": 1},
+    "forage_efficiency": {"type": "number", "exclusiveMinimum": 0, "maximum": 3},
+    "hunger_seek_threshold": {"type": "number", "minimum": 0, "maximum": 100},
+    "rest_recovery": {"type": "number", "minimum": 0},
+    "sleep_recovery": {"type": "number", "minimum": 0},
+    "diurnal": {"type": "boolean"},
+    "breeding_seasons": {
+      "type": "array",
+      "items": {"enum": ["spring", "summer", "autumn", "winter"]},
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "courtship_familiarity": {"type": "number", "minimum": 0, "maximum": 1},
+    "reproductive_drive_rate": {"type": "number", "minimum": 0},
+    "territory_cooldown_minutes": {"type": "integer", "minimum": 0},
+    "max_dependent_offspring": {"type": "integer", "minimum": 0},
+    "birth_interval_ticks": {"type": "integer", "minimum": 1}
   },
   "additionalProperties": false
 }
